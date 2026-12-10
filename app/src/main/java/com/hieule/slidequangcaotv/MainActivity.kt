@@ -1,0 +1,168 @@
+package com.hieule.slidequangcaotv
+
+import android.annotation.SuppressLint
+import android.app.Activity
+import android.graphics.Color
+import android.os.Bundle
+import android.util.Log
+import android.view.KeyEvent
+import android.view.View
+import android.view.WindowManager
+import android.webkit.ConsoleMessage
+import android.webkit.WebChromeClient
+import android.webkit.WebResourceError
+import android.webkit.WebResourceRequest
+import android.webkit.WebSettings
+import android.webkit.WebView
+import android.webkit.WebViewClient
+
+/**
+ * Single-activity Android TV app: a fullscreen photo slideshow, nothing
+ * else — no YouTube, no music, no menu. The slideshow itself is a small
+ * web app (assets/www) running inside a WebView; this Activity provides
+ * the native Android TV shell around it:
+ *
+ *  - serves the web files from a localhost HTTP server so the page has a
+ *    real http origin (see AssetHttpServer),
+ *  - translates Android remote keys into the key codes the web app
+ *    understands (see KeyMapper) and forwards them via
+ *    `window.__slideKey(code)` (see assets/www/js/android.js),
+ *  - keeps the screen on while the app is in the foreground so the
+ *    slideshow runs all day.
+ *
+ * What this Activity deliberately does NOT do: it never re-implements the
+ * slideshow — that logic lives in the web app. When the user leaves the
+ * app (HOME key) Android pauses the WebView; that is normal Android
+ * behaviour and the app must stay in the foreground.
+ */
+class MainActivity : Activity() {
+
+    companion object {
+        private const val TAG = "SlideQuangCaoTV"
+    }
+
+    private lateinit var webView: WebView
+    private lateinit var server: AssetHttpServer
+
+    /** True once index.html has finished loading (before that, no JS runs). */
+    private var pageLoaded = false
+
+    @SuppressLint("SetJavaScriptEnabled")
+    @Suppress("DEPRECATION") // systemUiVisibility still works on API 28-34;
+    // WindowInsetsController needs AndroidX, which this app avoids.
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        window.decorView.systemUiVisibility =
+            View.SYSTEM_UI_FLAG_FULLSCREEN or
+                View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or
+                View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+
+        server = AssetHttpServer(this)
+        server.start()
+
+        webView = WebView(this)
+        webView.setBackgroundColor(Color.BLACK)
+        with(webView.settings) {
+            javaScriptEnabled = true
+            domStorageEnabled = true
+            databaseEnabled = true
+            mediaPlaybackRequiresUserGesture = false
+            mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
+            cacheMode = WebSettings.LOAD_DEFAULT
+            setSupportZoom(false)
+            builtInZoomControls = false
+            javaScriptCanOpenWindowsAutomatically = false
+            setSupportMultipleWindows(false)
+        }
+        webView.webChromeClient = object : WebChromeClient() {
+            override fun onConsoleMessage(message: ConsoleMessage): Boolean {
+                Log.d("SlideWeb", "${message.message()} (${message.sourceId()}:${message.lineNumber()})")
+                return true
+            }
+        }
+        webView.webViewClient = object : WebViewClient() {
+            override fun shouldOverrideUrlLoading(
+                view: WebView,
+                request: WebResourceRequest
+            ): Boolean = false // keep every navigation inside the WebView
+
+            override fun onReceivedError(
+                view: WebView,
+                request: WebResourceRequest,
+                error: WebResourceError
+            ) {
+                Log.w(TAG, "page error ${request.url}: ${error.description}")
+            }
+
+            override fun onPageFinished(view: WebView, url: String) {
+                pageLoaded = true
+            }
+        }
+        webView.addJavascriptInterface(SlideBridge(this), "SlideBridge")
+        if (BuildConfig.DEBUG) {
+            WebView.setWebContentsDebuggingEnabled(true)
+        }
+
+        setContentView(webView)
+        webView.loadUrl(server.baseUrl + "index.html")
+        Log.i(TAG, "loading ${server.baseUrl}index.html")
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (::webView.isInitialized) webView.onResume()
+    }
+
+    override fun onPause() {
+        if (::webView.isInitialized) webView.onPause()
+        super.onPause()
+    }
+
+    override fun onDestroy() {
+        if (::webView.isInitialized) {
+            webView.stopLoading()
+            webView.destroy()
+        }
+        if (::server.isInitialized) server.stop()
+        super.onDestroy()
+    }
+
+    /** Forwards one translated key code to the web app. */
+    private fun forwardKey(code: Int) {
+        if (!::webView.isInitialized) return
+        webView.evaluateJavascript("window.__slideKey && window.__slideKey($code);", null)
+    }
+
+    private fun isOkKey(keyCode: Int): Boolean =
+        keyCode == KeyEvent.KEYCODE_DPAD_CENTER || keyCode == KeyEvent.KEYCODE_ENTER
+
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        // OK (DPAD_CENTER / ENTER): pause / resume, on the press itself.
+        // No long-press behaviour in this app.
+        if (isOkKey(event.keyCode)) {
+            if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
+                forwardKey(KeyMapper.ENTER)
+            }
+            return true
+        }
+
+        if (event.action == KeyEvent.ACTION_DOWN) {
+            val code = KeyMapper.mapKey(
+                event.action, event.keyCode, event.repeatCount
+            )
+            if (code != null) {
+                // BACK before the page has loaded: no JS can answer it yet,
+                // so exit instead of swallowing the press.
+                if (event.keyCode == KeyEvent.KEYCODE_BACK && !pageLoaded) {
+                    finish()
+                    return true
+                }
+                forwardKey(code)
+                return true
+            }
+        }
+        return super.dispatchKeyEvent(event)
+    }
+}

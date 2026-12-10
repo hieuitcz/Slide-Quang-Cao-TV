@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Slide Quảng Cáo TV</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <!-- The slideshow overlay is built by js/app.js once the image list loads.
+       Remote: ← → đổi ảnh • OK tạm dừng / chạy tiếp • BACK 2 lần để thoát. -->
+  <div id="prompt" class="hidden"></div>
+  <div id="error" class="hidden"></div>
+
+  <!-- android.js must load BEFORE app.js: it defines window.__slideKey /
+       window.__slideExit, which the Activity and app.js call into. -->
+  <script src="js/android.js"></script>
+  <script src="js/util.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

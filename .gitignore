@@ -1,0 +1,13 @@
+# Gradle / Android build outputs
+.gradle/
+app/build/
+app/.cxx/
+local.properties
+*.iml
+.idea/
+# Manual-build scratch dir (tools/build-manual.sh)
+.manual-build/
+# apksigner v2 signature sidecar (regenerated on every sign)
+dist/*.idsig
+# Built APK (delivered separately, not committed)
+dist/
