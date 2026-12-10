@@ -18,6 +18,29 @@ Android TV + logic slideshow đã chứng minh được.
   `https://raw.githubusercontent.com/hieuitcz/youtube-ads/main/ads.json`
   (đã kiểm tra live: `{"images": [...4 URL...], "version": 5}`). Tải lại
   mỗi 30 phút; tải lỗi hoặc danh sách rỗng thì giữ ảnh cũ.
+- **Không bao giờ màn hình đen (sửa lỗi v1.0.0, 2026-12-10):** bản 1.0.0
+  trên điện thoại Android của anh chỉ hiện màn hình đen, không ảnh,
+  không chữ. Nguyên nhân thật tìm ra khi sửa: trong `app.js` có HAI
+  hàm tên `show` — `show(node)` (bỏ class `hidden` để hiện chữ
+  báo/tải/lỗi) và `show()` (dựng overlay slideshow). Function
+  declaration bị hoist nên hàm sau thắng, `show(p)` trong `showPrompt`
+  / `showError` thực ra gọi nhầm hàm dựng overlay, không bao giờ bỏ
+  `hidden` — chữ báo không bao giờ hiện, và khi tải danh sách lỗi thì
+  overlay đã dựng với `imgA.src = undefined`, đen xì hoàn toàn. Sửa
+  bằng cách đổi tên hàm dựng overlay thành `showOverlay()` (test
+  regression trong `tests/slideshow-fallback.test.js` kiểm tra chữ
+  báo thực sự hiện, không chỉ `textContent` được gán). Ngoài ra, để
+  màn hình không bao giờ đen kể cả khi mạng lỗi:
+  - Hai ảnh dự phòng đóng gói sẵn trong APK
+    (`assets/www/img/fallback-1.jpg`, `fallback-2.jpg`, lấy từ repo
+    youtube-ads) — slideshow chạy ngay khi mở app, kể cả không có mạng;
+    danh sách remote tải được thì thay thế ảnh dự phòng.
+  - Tải danh sách lỗi thì hiện chữ lỗi LỚN giữa màn hình, trên nền ảnh
+    dự phòng đang chạy: "Không tải được danh sách ảnh — kiểm tra mạng,
+    đang thử lại sau N giây…", đếm ngược tới lần thử lại (60 giây).
+  - `MainActivity` tải trang từ `file:///android_asset/` nếu server
+    localhost không khởi động được, hoặc tải từ localhost lỗi thì thử
+    lại một lần từ `file://` — server lỗi không bao giờ làm đen màn hình.
 - Remote: `←`/`→` đổi ảnh, `OK` tạm dừng/chạy tiếp, `BACK` 2 lần để
   thoát (bấm 1 lần chỉ hiện câu hỏi, tránh thoát nhầm).
 - Giữ màn hình sáng (`FLAG_KEEP_SCREEN_ON`) khi app đang chạy.
@@ -40,6 +63,8 @@ nhưng gọn hơn nhiều:
 - `SlideBridge.kt` — cầu nối JS duy nhất: `exitApp()` (BACK 2 lần).
 - `AssetHttpServer.kt` — phục vụ file web trên http://127.0.0.1 để
   trang có origin thật (fetch danh sách remote ổn định hơn file://).
+  `MainActivity` dùng nó làm đường chính, `file:///android_asset/` làm
+  đường dự phòng khi server không chạy được hoặc trang tải lỗi.
 
 Không có WebView YouTube, không có IFrame API, không có music.json,
 không có menu, không có cài đặt trong app. Đổi ảnh = sửa ads.json trên
@@ -55,6 +80,8 @@ GitHub.
   INSTALL.md, nhưng chưa kiểm chứng trên máy thật).
 - App sideload có bị Google TV giấu khỏi màn hình chính không (đã ghi
   cách mở qua Cài đặt → Ứng dụng / Sideload Launcher trong INSTALL.md).
+- Test lại trên điện thoại Android của anh (v1.0.0 bị đen xì ở đó):
+  v1.0.1 phải hiện ngay 2 ảnh dự phòng khi mở app, kể cả tắt mạng.
 
 ## Đã kiểm chứng ở đây
 
@@ -63,6 +90,11 @@ GitHub.
   `←`/`→` có wrap-around, OK tạm dừng/chạy tiếp, BACK hỏi 1 lần rồi
   thoát lần 2, refresh 30 phút lỗi thì giữ ảnh cũ, retry thành công thì
   đổi danh sách mới không cần cài lại.
+- `node tests/slideshow-fallback.test.js` — kiểm tra sửa lỗi màn hình
+  đen v1.0.1: slideshow chạy ngay bằng ảnh dự phòng trước khi fetch
+  xong, fetch lỗi thì hiện lỗi lớn có đếm ngược 60 giây trong khi ảnh
+  dự phòng vẫn chạy, retry thành công thì lỗi biến mất và ảnh remote
+  thay ảnh dự phòng.
 - JUnit: `KeyMapperTest` + `AssetHttpServerTest` (chạy trong build).
 - APK build bằng `tools/build-manual.sh`, verify bằng `apksigner verify`
   và `aapt2 dump badging`.

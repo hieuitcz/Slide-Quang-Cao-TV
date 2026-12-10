@@ -24,6 +24,11 @@ import android.webkit.WebViewClient
  *
  *  - serves the web files from a localhost HTTP server so the page has a
  *    real http origin (see AssetHttpServer),
+ *  - if that server cannot start (or the page fails to load from it), falls
+ *    back to loading the same files from file:///android_asset/ so a server
+ *    failure can never leave a silent black screen — the bundled fallback
+ *    photos and the visible error text in the web app work from either
+ *    origin,
  *  - translates Android remote keys into the key codes the web app
  *    understands (see KeyMapper) and forwards them via
  *    `window.__slideKey(code)` (see assets/www/js/android.js),
@@ -47,6 +52,17 @@ class MainActivity : Activity() {
     /** True once index.html has finished loading (before that, no JS runs). */
     private var pageLoaded = false
 
+    /**
+     * True once the page is loading from file:///android_asset/ instead of
+     * the localhost server (either because the server failed to start, or
+     * because the localhost load failed and onReceivedError retried).
+     * Guards the one-shot retry so a failing file:// load cannot loop.
+     */
+    private var loadedFromFileFallback = false
+
+    /** Direct asset URL used when the localhost server is unavailable. */
+    private val fileFallbackUrl = "file:///android_asset/www/index.html"
+
     @SuppressLint("SetJavaScriptEnabled")
     @Suppress("DEPRECATION") // systemUiVisibility still works on API 28-34;
     // WindowInsetsController needs AndroidX, which this app avoids.
@@ -60,7 +76,17 @@ class MainActivity : Activity() {
                 View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
 
         server = AssetHttpServer(this)
-        server.start()
+        // If the localhost server cannot start (bind failure, missing
+        // permission, ...), do NOT crash and do NOT load a dead URL: fall
+        // back to the same files from file:///android_asset/. The web app
+        // works from either origin (relative image paths, https fetches).
+        val serverAvailable = try {
+            server.start()
+            server.port != 0
+        } catch (e: Exception) {
+            Log.w(TAG, "local asset server failed to start, using file:// fallback", e)
+            false
+        }
 
         webView = WebView(this)
         webView.setBackgroundColor(Color.BLACK)
@@ -94,6 +120,15 @@ class MainActivity : Activity() {
                 error: WebResourceError
             ) {
                 Log.w(TAG, "page error ${request.url}: ${error.description}")
+                // The main page failed to load from the localhost server
+                // (the server died after start, or the load was blocked):
+                // retry once from file:///android_asset/ instead of leaving
+                // a silent black screen. Sub-resource errors are ignored.
+                if (request.isForMainFrame && !loadedFromFileFallback) {
+                    loadedFromFileFallback = true
+                    Log.w(TAG, "retrying page load from $fileFallbackUrl")
+                    view.loadUrl(fileFallbackUrl)
+                }
             }
 
             override fun onPageFinished(view: WebView, url: String) {
@@ -106,8 +141,14 @@ class MainActivity : Activity() {
         }
 
         setContentView(webView)
-        webView.loadUrl(server.baseUrl + "index.html")
-        Log.i(TAG, "loading ${server.baseUrl}index.html")
+        if (serverAvailable) {
+            webView.loadUrl(server.baseUrl + "index.html")
+            Log.i(TAG, "loading ${server.baseUrl}index.html")
+        } else {
+            loadedFromFileFallback = true
+            webView.loadUrl(fileFallbackUrl)
+            Log.i(TAG, "loading $fileFallbackUrl (localhost server unavailable)")
+        }
     }
 
     override fun onResume() {

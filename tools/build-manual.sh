@@ -75,8 +75,8 @@ object BuildConfig {
     const val DEBUG: Boolean = true
     const val APPLICATION_ID: String = "com.hieule.slidequangcaotv"
     const val BUILD_TYPE: String = "debug"
-    const val VERSION_CODE: Int = 1
-    const val VERSION_NAME: String = "1.0.0"
+    const val VERSION_CODE: Int = 2
+    const val VERSION_NAME: String = "1.0.1"
 }
 EOF
 
@@ -96,7 +96,7 @@ echo "kotlinc ..."
 # (AGP normally takes it from app/build.gradle.kts).
 echo "aapt2 compile/link ..."
 "$AAPT2" compile --dir "$ROOT/app/src/main/res" -o "$WORK/compiled-res.zip"
-sed 's|<manifest xmlns:android="http://schemas.android.com/apk/res/android">|<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.hieule.slidequangcaotv" android:versionCode="1" android:versionName="1.0.0">|' \
+sed 's|<manifest xmlns:android="http://schemas.android.com/apk/res/android">|<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.hieule.slidequangcaotv" android:versionCode="2" android:versionName="1.0.1">|' \
   "$ROOT/app/src/main/AndroidManifest.xml" > "$WORK/AndroidManifest.xml"
 "$AAPT2" link -o "$WORK/app-unsigned.apk" \
   -I "$ANDROID_JAR" \
@@ -151,8 +151,9 @@ if [ "${1:-}" != "--no-tests" ]; then
     com.hieule.slidequangcaotv.AssetHttpServerTest
 fi
 
-# --- node smoke test of the shipped web app ---
+# --- node smoke tests of the shipped web app ---
 node "$ROOT/tests/slideshow-smoke.test.js"
+node "$ROOT/tests/slideshow-fallback.test.js"
 
 echo
 echo "APK: dist/SlideQuangCaoTV-AndroidTV-debug.apk"

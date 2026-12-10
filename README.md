@@ -16,6 +16,12 @@ Android TV / Google TV.
   (same list the LG CleanYourTV app uses). Edit that file on GitHub and
   the TV picks the new photos up on its next refresh (every 30 minutes;
   a failed refresh keeps showing the old photos).
+- Never a black screen: two fallback photos are bundled inside the APK,
+  so the slideshow starts the moment the app opens — even with no
+  network at all — and the remote photos replace them as soon as the
+  list loads. If the list cannot be fetched, a big centred error is
+  shown on top of the fallback photos ("Không tải được danh sách ảnh —
+  kiểm tra mạng, đang thử lại sau N giây…") instead of silence.
 - Remote control:
   - `←` / `→` — previous / next photo
   - `OK` — pause / resume
@@ -74,6 +80,11 @@ Both land the APK in `dist/SlideQuangCaoTV-AndroidTV-debug.apk`.
   LEFT/RIGHT wrap-around, OK pause/resume, double-BACK exit, failed
   30-minute refresh keeping the old photos, successful retry replacing
   the list.
+- `node tests/slideshow-fallback.test.js` — the black-screen fix: the
+  slideshow starts immediately on the bundled fallback photos, a failed
+  list fetch shows a big visible error with a 60-second retry countdown
+  while the fallback photos keep playing, and a successful retry hides
+  the error and swaps in the remote photos.
 - `./gradlew testDebugUnitTest` (or the manual build) — JUnit tests for
   `KeyMapper` and `AssetHttpServer`.
 

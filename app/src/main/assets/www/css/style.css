@@ -57,8 +57,8 @@ html, body {
 
 #ads-overlay .ads-hint.ads-visible { opacity: 1; }
 
-/* --- Prompt / error toasts --- */
-#prompt, #error {
+/* --- Prompt (small toast) / error (large, centred) --- */
+#prompt {
   position: fixed;
   left: 50%;
   bottom: 80px;
@@ -72,4 +72,21 @@ html, body {
   text-align: center;
 }
 
-#error { border-color: #e62117; }
+/* The error is deliberately BIG and centred on top of the slideshow (the
+   fallback photos keep playing behind it): a failed list fetch must be
+   visible from across the shop, never a silent black screen. */
+#error {
+  position: fixed;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 1200;
+  background: rgba(0, 0, 0, 0.92);
+  border: 3px solid #e62117;
+  border-radius: 16px;
+  padding: 36px 48px;
+  font-size: 44px;
+  line-height: 1.4;
+  text-align: center;
+  max-width: 82%;
+}

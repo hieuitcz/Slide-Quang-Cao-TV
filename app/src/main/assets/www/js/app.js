@@ -6,6 +6,13 @@
 // Edit that file to change the images; the TV picks them up on its next
 // refresh (every 30 minutes), no reinstall needed.
 //
+// The slideshow starts IMMEDIATELY with two photos bundled inside the app
+// (img/fallback-1.jpg, img/fallback-2.jpg), so the screen is never black
+// even with no network at all; the remote list replaces them as soon as it
+// loads. If the remote list cannot be fetched, a big centred error with a
+// retry countdown is shown on top of the fallback photos — never a silent
+// black screen.
+//
 // Slideshow behaviour mirrors the LG webOS app (src/features/ads): a
 // fullscreen overlay of two crossfading <img>s, 10 seconds per image,
 // next image preloaded. The only difference is that here the slideshow IS
@@ -92,6 +99,13 @@
   var listFetchedAt = 0;
   var lastFetchAt = 0;
   var listLoading = false;
+  // True once a remote list has loaded successfully. Until then the
+  // slideshow runs on the bundled fallback photos (never a black screen)
+  // and a failed fetch shows a big visible error instead of silence.
+  var remoteLoaded = false;
+  var retryCountdownId = null;
+  var retryInSeconds = 0;
+  var errorText = '';
   var timerId = null;
   var hintTimerId = null;
   var backTimerId = null;
@@ -115,12 +129,39 @@
   function showError(text) {
     var p = el('error');
     if (!p) return;
+    errorText = text;
     p.textContent = text;
     show(p);
   }
 
   function hideError() {
+    errorText = '';
     hide(el('error'));
+  }
+
+  // Big visible error while the remote list has never loaded: the bundled
+  // fallback photos keep showing behind it, and the text counts down to
+  // the next retry so the user can see the app is alive and retrying —
+  // never a silent black screen. A setTimeout chain (not setInterval) so
+  // the Node smoke test's fake clock can drive it.
+  var ERROR_RETRY_PREFIX = 'Không tải được danh sách ảnh — kiểm tra mạng, đang thử lại sau ';
+
+  function startRetryCountdown(seconds) {
+    stopRetryCountdown();
+    retryInSeconds = seconds;
+    var tick = function () {
+      if (remoteLoaded) { stopRetryCountdown(); return; }
+      if (retryInSeconds <= 0) { stopRetryCountdown(); return; }
+      showError(ERROR_RETRY_PREFIX + retryInSeconds + ' giây…');
+      retryInSeconds -= 1;
+      retryCountdownId = setTimeout(tick, 1000);
+    };
+    tick();
+  }
+
+  function stopRetryCountdown() {
+    if (retryCountdownId !== null) { clearTimeout(retryCountdownId); retryCountdownId = null; }
+    hideError();
   }
 
   function secondsPerImage() {
@@ -129,7 +170,12 @@
 
   function isShowing() { return !!overlay; }
 
-  function show() {
+  // NOTE: the slideshow builder used to be called show(), which shadowed
+  // the show(node) helper above (function declarations hoist, last one
+  // wins) — so showPrompt()/showError() never actually unhid anything and
+  // a failed fetch left a silent black screen (v1.0.0 bug). It is
+  // showOverlay() now; show(node) stays the unhide helper.
+  function showOverlay() {
     if (overlay) return;
     overlay = document.createElement('div');
     overlay.id = OVERLAY_ID;
@@ -211,6 +257,8 @@
   // Loads the image list (at most every 30 minutes unless forced, at most
   // once a minute after a failure). A failed or empty list keeps the previous
   // images, so the slideshow never blanks the screen for a network error.
+  // Until a remote list has ever loaded, the bundled fallback photos are
+  // showing and a failure also shows the big retry-countdown error.
   function fetchList(force) {
     if (listLoading) return;
     if (!force && images.length > 0 && Date.now() - listFetchedAt < LIST_REFRESH_MS) return;
@@ -220,30 +268,43 @@
     fetchJson(DEFAULT_ADS_LIST_URL, LIST_TIMEOUT_MS).then(function (result) {
       listLoading = false;
       if (!result || !result.ok) {
-        // No list yet and nothing to show: keep the loading message and
-        // try again in a minute; with images already showing, stay silent
-        // and retry in a minute too, so a short network blip recovers
-        // quickly instead of waiting for the next 30-minute refresh.
-        if (images.length === 0) {
-          showPrompt('Đang tải ảnh quảng cáo…');
+        // No remote list yet and nothing to show but the bundled photos:
+        // say so loudly and retry in a minute; with a remote list already
+        // showing, stay silent and retry in a minute too, so a short
+        // network blip recovers quickly instead of waiting for the next
+        // 30-minute refresh.
+        if (!remoteLoaded) {
+          hidePrompt(); // the big error supersedes the loading message
+          startRetryCountdown(FETCH_RETRY_MS / 1000);
         }
         setTimeout(function () { fetchList(true); }, FETCH_RETRY_MS);
         return;
       }
       var list = parseImageList(result.data);
-      if (list.length === 0) return; // empty list: keep the old images
+      if (list.length === 0) {
+        // Empty list: keep the old images (fallback or previous remote)
+        // and retry in a minute instead of stalling the refresh forever.
+        if (!remoteLoaded) {
+          hidePrompt();
+          startRetryCountdown(FETCH_RETRY_MS / 1000);
+        }
+        setTimeout(function () { fetchList(true); }, FETCH_RETRY_MS);
+        return;
+      }
       images = list;
       listFetchedAt = Date.now();
       index = 0;
+      remoteLoaded = true;
+      stopRetryCountdown();
       hideError();
+      hidePrompt();
       if (overlay) {
         imgA.src = images[0];
         imgA.classList.add('ads-visible');
         imgB.classList.remove('ads-visible');
         scheduleNext();
       } else {
-        hidePrompt();
-        show();
+        showOverlay();
       }
       // Next refresh in 30 minutes.
       setTimeout(function () { fetchList(true); }, LIST_REFRESH_MS);
@@ -314,6 +375,11 @@
     document.addEventListener('visibilitychange', function () {
       if (!document.hidden && isShowing() && !paused) scheduleNext();
     });
+    // Start with the bundled fallback photos IMMEDIATELY, so the screen is
+    // never black — even with no network at all, the slideshow is already
+    // running. The remote list replaces them as soon as it loads.
+    images = DEFAULT_FALLBACK_IMAGES.slice();
+    showOverlay();
     showPrompt('Đang tải ảnh quảng cáo…');
     fetchList(true);
   }
@@ -325,7 +391,10 @@
       index: index,
       paused: paused,
       showing: isShowing(),
-      backArmed: backArmed
+      backArmed: backArmed,
+      remoteLoaded: remoteLoaded,
+      usingFallback: !remoteLoaded,
+      error: errorText
     };
   };
 

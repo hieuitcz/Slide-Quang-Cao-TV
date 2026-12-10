@@ -16,6 +16,15 @@ var DEFAULT_ADS_LIST_URL =
 var DEFAULT_SECONDS_PER_IMAGE = 10;
 
 /**
+ * Bundled fallback photos, shipped INSIDE the APK (assets/www/img/).
+ * The slideshow starts with these immediately on launch, so the screen
+ * is never black even with zero network; the remote list replaces them
+ * as soon as it loads. Relative URLs, so they resolve from the localhost
+ * server AND from file:///android_asset/ (the MainActivity fallback).
+ */
+var DEFAULT_FALLBACK_IMAGES = ['img/fallback-1.jpg', 'img/fallback-2.jpg'];
+
+/**
  * Parse an ad image list: a bare array of URLs, or an object with an
  * `images` array of URLs (or { url } entries). Anything else is no list.
  * (Same rules as parseImageList in the webOS app, src/features/ads/index.js.)
@@ -39,6 +48,7 @@ function parseImageList(data) {
 (function (root) {
   root.DEFAULT_ADS_LIST_URL = DEFAULT_ADS_LIST_URL;
   root.DEFAULT_SECONDS_PER_IMAGE = DEFAULT_SECONDS_PER_IMAGE;
+  root.DEFAULT_FALLBACK_IMAGES = DEFAULT_FALLBACK_IMAGES;
   root.parseImageList = parseImageList;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
 
@@ -47,6 +57,7 @@ if (typeof module !== 'undefined' && module.exports) {
   module.exports = {
     DEFAULT_ADS_LIST_URL: DEFAULT_ADS_LIST_URL,
     DEFAULT_SECONDS_PER_IMAGE: DEFAULT_SECONDS_PER_IMAGE,
+    DEFAULT_FALLBACK_IMAGES: DEFAULT_FALLBACK_IMAGES,
     parseImageList: parseImageList
   };
 }
