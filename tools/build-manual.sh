@@ -75,8 +75,8 @@ object BuildConfig {
     const val DEBUG: Boolean = true
     const val APPLICATION_ID: String = "com.hieule.slidequangcaotv"
     const val BUILD_TYPE: String = "debug"
-    const val VERSION_CODE: Int = 2
-    const val VERSION_NAME: String = "1.0.1"
+    const val VERSION_CODE: Int = 3
+    const val VERSION_NAME: String = "1.0.2"
 }
 EOF
 
@@ -86,6 +86,7 @@ echo "kotlinc ..."
   "$ROOT/app/src/main/java/com/hieule/slidequangcaotv/MainActivity.kt" \
   "$ROOT/app/src/main/java/com/hieule/slidequangcaotv/AssetHttpServer.kt" \
   "$ROOT/app/src/main/java/com/hieule/slidequangcaotv/KeyMapper.kt" \
+  "$ROOT/app/src/main/java/com/hieule/slidequangcaotv/OkPressTracker.kt" \
   "$ROOT/app/src/main/java/com/hieule/slidequangcaotv/SlideBridge.kt" \
   "$WORK/gen/com/hieule/slidequangcaotv/BuildConfig.kt"
 
@@ -96,7 +97,7 @@ echo "kotlinc ..."
 # (AGP normally takes it from app/build.gradle.kts).
 echo "aapt2 compile/link ..."
 "$AAPT2" compile --dir "$ROOT/app/src/main/res" -o "$WORK/compiled-res.zip"
-sed 's|<manifest xmlns:android="http://schemas.android.com/apk/res/android">|<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.hieule.slidequangcaotv" android:versionCode="2" android:versionName="1.0.1">|' \
+sed 's|<manifest xmlns:android="http://schemas.android.com/apk/res/android">|<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.hieule.slidequangcaotv" android:versionCode="3" android:versionName="1.0.2">|' \
   "$ROOT/app/src/main/AndroidManifest.xml" > "$WORK/AndroidManifest.xml"
 "$AAPT2" link -o "$WORK/app-unsigned.apk" \
   -I "$ANDROID_JAR" \
@@ -144,16 +145,19 @@ if [ "${1:-}" != "--no-tests" ]; then
     -cp "$ANDROID_JAR:$TOOLCHAIN/test-libs/junit-4.13.2.jar:$TOOLCHAIN/test-libs/hamcrest-core-1.3.jar:$WORK/classes" \
     -d "$WORK/test-classes" \
     "$ROOT/app/src/test/java/com/hieule/slidequangcaotv/KeyMapperTest.kt" \
+    "$ROOT/app/src/test/java/com/hieule/slidequangcaotv/OkPressTrackerTest.kt" \
     "$ROOT/app/src/test/java/com/hieule/slidequangcaotv/AssetHttpServerTest.kt"
   "$JAVA_HOME/bin/java" -cp "$WORK/test-classes:$WORK/classes:$STDLIB:$ANDROID_JAR:$TOOLCHAIN/test-libs/junit-4.13.2.jar:$TOOLCHAIN/test-libs/hamcrest-core-1.3.jar" \
     org.junit.runner.JUnitCore \
     com.hieule.slidequangcaotv.KeyMapperTest \
+    com.hieule.slidequangcaotv.OkPressTrackerTest \
     com.hieule.slidequangcaotv.AssetHttpServerTest
 fi
 
 # --- node smoke tests of the shipped web app ---
 node "$ROOT/tests/slideshow-smoke.test.js"
 node "$ROOT/tests/slideshow-fallback.test.js"
+node "$ROOT/tests/rates.test.js"
 
 echo
 echo "APK: dist/SlideQuangCaoTV-AndroidTV-debug.apk"

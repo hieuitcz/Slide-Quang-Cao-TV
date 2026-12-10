@@ -22,10 +22,37 @@ Android TV / Google TV.
   list loads. If the list cannot be fetched, a big centred error is
   shown on top of the fallback photos ("Không tải được danh sách ảnh —
   kiểm tra mạng, đang thử lại sau N giây…") instead of silence.
+- Once per cycle, after the last ad photo, the slideshow shows a live
+  **"BẢNG TỶ GIÁ" board** (EUR / USD / GBP, MUA / BÁN) rendered from
+  rates set inside the app — no image editing needed when rates change.
 - Remote control:
-  - `←` / `→` — previous / next photo
+  - `←` / `→` — previous / next photo (the rate board is the last slide
+    of each cycle, before looping)
   - `OK` — pause / resume
+  - **Hold `OK` (~0.7 s) or press `BLUE`** — open the rate settings
   - `BACK` twice — exit the app (the first press just asks)
+
+## Rate board: per-store exchange rates
+
+Each store's TV shows its own rates. The rates are set **inside the app**
+on the TV itself and stored locally (localStorage) — nothing is edited in
+a file on the network, and each TV keeps its own rates.
+
+**Open settings:** hold `OK` for about 0.7 seconds (or press `BLUE` on a
+remote that has colour buttons). The slideshow freezes behind the panel.
+
+**In settings:**
+- `↑` / `↓` — pick a row (store name, then EUR/USD/GBP buy/sell)
+- `←` / `→` — adjust the focused rate by 0.1 (hold to keep going), or
+  cycle the store name on the first row
+- `OK` or `BACK` — save and return to the slideshow (every change is
+  saved the moment you make it, so a power cut cannot lose the rates)
+
+Defaults (same as the Doi-Tien Windows app): EUR mua 22 / bán 27,
+USD mua 19 / bán 25, GBP mua 24 / bán 29. The board shows the store name
+if one is set, otherwise just "SMĚNÁRNA". The board appears once per
+slideshow cycle, after the last ad photo, and the new rates show on its
+next turn — no reinstall.
 
 ## Install
 
@@ -85,23 +112,33 @@ Both land the APK in `dist/SlideQuangCaoTV-AndroidTV-debug.apk`.
   list fetch shows a big visible error with a 60-second retry countdown
   while the fallback photos keep playing, and a successful retry hides
   the error and swaps in the remote photos.
+- `node tests/rates.test.js` — the rate board + settings: defaults, the
+  board once per cycle, BLUE opening settings, row navigation, rate
+  adjust by 0.1 with immediate localStorage save, store-name cycling,
+  OK/BACK closing settings without exiting, persistence across restarts,
+  and garbage/out-of-range stored rates falling back or clamping.
 - `./gradlew testDebugUnitTest` (or the manual build) — JUnit tests for
-  `KeyMapper` and `AssetHttpServer`.
+  `KeyMapper`, `OkPressTracker` (short vs long OK press) and
+  `AssetHttpServer`.
 
 ## Project layout
 
 ```
 app/src/main/java/com/hieule/slidequangcaotv/
   MainActivity.kt     fullscreen WebView shell, keeps the screen on,
-                      forwards remote keys to the web app
+                      forwards remote keys to the web app; tells a short
+                      OK press (pause/resume) from a long one (settings)
   KeyMapper.kt        Android remote keys -> codes the web app understands
+                      (incl. BLUE -> settings)
+  OkPressTracker.kt   pure short-vs-long OK press state machine (tested)
   SlideBridge.kt      JS bridge: only exitApp() (double BACK)
   AssetHttpServer.kt  serves assets/www on http://127.0.0.1
 app/src/main/assets/www/
   index.html  js/app.js  js/util.js  js/android.js  css/style.css
-  The slideshow itself: fetches ads.json, crossfades two <img>s.
-  No YouTube code anywhere in this repo — that was a deliberate choice:
-  the shop TVs only show photos.
+  The slideshow itself: fetches ads.json, crossfades two <img>s, renders
+  the live rate-board slide once per cycle, and hosts the rate settings
+  panel (rates + store name in localStorage). No YouTube code anywhere in
+  this repo — that was a deliberate choice: the shop TVs only show photos.
 app/src/main/res/     icon, banner, theme, strings
 tests/                Node smoke test (see above)
 tools/                build-apk.sh (Gradle) and build-manual.sh (no Gradle)

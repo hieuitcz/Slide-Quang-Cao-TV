@@ -12,9 +12,12 @@ import android.view.KeyEvent
  * [mapKey] for every key event and forwards the result to the WebView via
  * `window.__slideKey(code)` (see assets/www/js/android.js).
  *
- * Only the keys the slideshow needs are mapped: arrows, BACK, and the
- * media keys (play/pause = OK, next/previous = next/previous photo).
- * Everything else (volume, home, colour buttons, ...) is left to Android.
+ * Only the keys the slideshow needs are mapped: arrows, BACK, the media
+ * keys (play/pause = OK, next/previous = next/previous photo), and BLUE
+ * (opens the rate settings; the Activity also translates a long OK press
+ * to the same code, since the Xiaomi remote has no colour buttons).
+ * Everything else (volume, home, other colour buttons, ...) is left to
+ * Android.
  */
 object KeyMapper {
 
@@ -25,6 +28,7 @@ object KeyMapper {
     const val UP = 38
     const val RIGHT = 39
     const val DOWN = 40
+    const val SETTINGS = 403 // BLUE colour key; also the long-press OK code
     const val MEDIA_PAUSE = 19
     const val MEDIA_PLAY = 415
     const val MEDIA_TRACK_PREV = 10232
@@ -64,6 +68,10 @@ object KeyMapper {
             KeyEvent.KEYCODE_DPAD_LEFT -> LEFT
             KeyEvent.KEYCODE_DPAD_RIGHT -> RIGHT
             KeyEvent.KEYCODE_BACK -> BACK
+            // BLUE opens the rate settings (for remotes that have colour
+            // buttons; the Xiaomi remote does not, so the Activity also
+            // translates a long OK press to SETTINGS).
+            KeyEvent.KEYCODE_PROG_BLUE -> SETTINGS
             KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE -> MEDIA_PLAY_PAUSE
             KeyEvent.KEYCODE_MEDIA_PLAY -> MEDIA_PLAY
             KeyEvent.KEYCODE_MEDIA_PAUSE,

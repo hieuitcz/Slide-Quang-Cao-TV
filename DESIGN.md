@@ -45,21 +45,58 @@ Android TV + logic slideshow đã chứng minh được.
   thoát (bấm 1 lần chỉ hiện câu hỏi, tránh thoát nhầm).
 - Giữ màn hình sáng (`FLAG_KEEP_SCREEN_ON`) khi app đang chạy.
 
+## v1.0.2 — bảng tỉ giá từng cửa hàng (2026-12-10)
+
+Chủ cửa hàng chốt: slide quảng cáo hiện bảng tỉ giá, mỗi cửa hàng giá
+khác nhau, tỉ giá **cài trong app** (phương án 2, nhưng đặt trong app
+chứ không sửa file trên mạng). Vì vậy app có thêm:
+
+- **Bảng tỉ giá (rate board):** một slide "BẢNG TỶ GIÁ" vẽ trực tiếp
+  bằng HTML/CSS (không phải ảnh), hiện một lần mỗi vòng slide, sau ảnh
+  quảng cáo cuối rồi mới lặp lại. Bảng có tên cửa hàng (hoặc chỉ
+  "SMĚNÁRNA" nếu chưa đặt) và 3 dòng EUR/USD/GBP, 2 cột MUA (WE BUY) /
+  BÁN (WE SELL), số lớn đọc được từ xa. Vẽ lại mỗi lần hiện nên đổi giá
+  trong cài đặt là vòng sau đã thấy, không cần cài lại app.
+- **Cài đặt tỉ giá trong app:** mở bằng **giữ OK ~0,7 giây** (remote
+  Xiaomi không có nút màu; nút `BLUE` cũng mở được nếu remote có).
+  `OkPressTracker.kt` phân biệt OK ngắn (tạm dừng/chạy tiếp) với OK dài
+  (mở cài đặt) — quyết định khi nhả phím (hoặc ngay khi giữ đủ lâu nếu
+  remote lặp phím), nên giữ OK không bao giờ vừa mở cài đặt vừa tạm
+  dừng. Màn cài đặt: `↑`/`↓` chọn dòng (tên cửa hàng, rồi EUR/USD/GBP
+  mua/bán), `←`/`→` đổi giá 0.1 (giữ để chạy nhanh) hoặc đổi tên cửa
+  hàng, `OK`/`BACK` lưu và quay lại slide. Mọi thay đổi lưu ngay vào
+  localStorage (mỗi lần bấm), mất điện cũng không mất giá.
+- **Lưu trữ:** tỉ giá + tên cửa hàng trong localStorage của WebView
+  (key `slidequangcaotv.rates.v1` / `slidequangcaotv.store.v1`), mặc
+  định EUR 22/27, USD 19/25, GBP 24/29 (giống app Đổi tiền). Giá lưu
+  sai/vượt khoảng thì về mặc định / kẹp 0–999.9 khi đọc lại, không bao
+  giờ làm hỏng bảng.
+- **Tên cửa hàng:** chọn bằng `←`/`→` trong danh sách cửa hàng đã biết
+  (trong `util.js`, thêm cửa hàng mới là một dòng). Không dùng ô nhập
+  chữ vì bàn phím ảo không mở tin cậy được qua đường phím giả lập của
+  app.
+- Không có YouTube, không có nhạc, không sửa file tỉ giá trên mạng.
+  Ảnh quảng cáo vẫn lấy từ ads.json như trước (tải lại 30 phút, ảnh dự
+  phòng, lỗi hiện rõ).
+
 ## Kiến trúc
 
 Một Activity + một WebView, giống khung của bản Android TV YouTube
 nhưng gọn hơn nhiều:
 
 - `MainActivity.kt` — WebView fullscreen, giữ màn hình sáng, chuyển
-  phím remote sang web app. Không còn xử lý long-OK (không còn menu /
-  cài đặt để mở bằng long-OK).
+  phím remote sang web app. OK ngắn/lâu qua `OkPressTracker` (ngắn =
+  tạm dừng/chạy tiếp, lâu = mở cài đặt tỉ giá).
 - `assets/www/` — slideshow: `app.js` (tải ads.json, crossfade 2 `<img>`,
-  phím bấm), `util.js` (parse danh sách ảnh), `android.js` (cầu nối phím
-  + thoát), `style.css` (CSS overlay). Logic/timing lấy từ slideshow
-  của app LG (`src/features/ads/`): 2 ảnh crossfade, 10 giây/ảnh,
-  preload ảnh kế, tải lại 30 phút, lỗi thì giữ ảnh cũ.
+  bảng tỉ giá 1 lần/vòng, màn cài đặt tỉ giá, phím bấm), `util.js`
+  (parse danh sách ảnh + tỉ giá/tên cửa hàng + localStorage),
+  `android.js` (cầu nối phím + thoát), `style.css` (CSS overlay, bảng
+  tỉ giá, màn cài đặt). Logic/timing lấy từ slideshow của app LG
+  (`src/features/ads/`): 2 ảnh crossfade, 10 giây/ảnh, preload ảnh kế,
+  tải lại 30 phút, lỗi thì giữ ảnh cũ.
 - `KeyMapper.kt` — chỉ map phím slideshow cần: mũi tên, BACK, phím
-  media (play/pause = OK, next/prev = đổi ảnh). Bỏ phím màu, bỏ LONG_OK.
+  media (play/pause = OK, next/prev = đổi ảnh), `BLUE` (403) mở cài đặt
+  tỉ giá. Các phím màu khác vẫn bỏ qua.
 - `SlideBridge.kt` — cầu nối JS duy nhất: `exitApp()` (BACK 2 lần).
 - `AssetHttpServer.kt` — phục vụ file web trên http://127.0.0.1 để
   trang có origin thật (fetch danh sách remote ổn định hơn file://).
@@ -67,14 +104,19 @@ nhưng gọn hơn nhiều:
   đường dự phòng khi server không chạy được hoặc trang tải lỗi.
 
 Không có WebView YouTube, không có IFrame API, không có music.json,
-không có menu, không có cài đặt trong app. Đổi ảnh = sửa ads.json trên
-GitHub.
+không có menu. Đổi ảnh = sửa ads.json trên GitHub; đổi tỉ giá = mở cài
+đặt trong app trên từng TV (giữ OK).
 
 ## Những gì chưa test (không có TV Xiaomi ở đây)
 
 - Phát ảnh thật trên TV: WebView tải ảnh từ raw.githubusercontent.com,
   crossfade, giữ màn hình sáng cả ngày.
-- Remote thật: OK tạm dừng, BACK 2 lần thoát, `←`/`→` đổi ảnh.
+- Remote thật: OK tạm dừng, BACK 2 lần thoát, `←`/`→` đổi ảnh, giữ OK
+  mở cài đặt tỉ giá, đổi giá/tên cửa hàng bằng remote, bảng tỉ giá hiện
+  đúng mỗi vòng.
+- localStorage của WebView trên TV thật có giữ tỉ giá sau khi tắt/mở
+  lại app không (theo thiết kế Android thì có, nhưng chưa kiểm chứng
+  trên Xiaomi TV A Pro).
 - Sideload: USB và adb (hướng dẫn trong INSTALL.md).
 - Screensaver của TV có chen vào giữa chừng không (đã dặn tắt trong
   INSTALL.md, nhưng chưa kiểm chứng trên máy thật).
@@ -95,6 +137,13 @@ GitHub.
   xong, fetch lỗi thì hiện lỗi lớn có đếm ngược 60 giây trong khi ảnh
   dự phòng vẫn chạy, retry thành công thì lỗi biến mất và ảnh remote
   thay ảnh dự phòng.
-- JUnit: `KeyMapperTest` + `AssetHttpServerTest` (chạy trong build).
+- `node tests/rates.test.js` — bảng tỉ giá + cài đặt: mặc định đúng
+  (EUR 22/27, USD 19/25, GBP 24/29), bảng hiện 1 lần/vòng sau ảnh cuối,
+  BLUE mở cài đặt và đóng băng slide, `↑`/`↓` chọn dòng, `←`/`→` đổi
+  giá 0.1 và lưu ngay vào localStorage, đổi tên cửa hàng, OK/BACK đóng
+  cài đặt mà không thoát, giá + tên còn sau khi "khởi động lại", giá lưu
+  sai/vượt khoảng thì về mặc định / kẹp 0–999.9.
+- JUnit: `KeyMapperTest` + `OkPressTrackerTest` (OK ngắn/dài, ngưỡng
+  0,7 giây, không lặp, hủy phím) + `AssetHttpServerTest` (chạy trong build).
 - APK build bằng `tools/build-manual.sh`, verify bằng `apksigner verify`
   và `aapt2 dump badging`.

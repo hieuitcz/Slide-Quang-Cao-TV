@@ -49,6 +49,14 @@ class MainActivity : Activity() {
     private lateinit var webView: WebView
     private lateinit var server: AssetHttpServer
 
+    /**
+     * Tells a short OK press (pause / resume) from a long OK press (open
+     * the rate settings). The Xiaomi remote has no colour/menu button, so
+     * holding OK is the way into settings; remotes that do have a BLUE
+     * button get the same via KeyMapper.
+     */
+    private val okTracker = OkPressTracker()
+
     /** True once index.html has finished loading (before that, no JS runs). */
     private var pageLoaded = false
 
@@ -180,11 +188,32 @@ class MainActivity : Activity() {
         keyCode == KeyEvent.KEYCODE_DPAD_CENTER || keyCode == KeyEvent.KEYCODE_ENTER
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
-        // OK (DPAD_CENTER / ENTER): pause / resume, on the press itself.
-        // No long-press behaviour in this app.
+        // OK (DPAD_CENTER / ENTER): a short press pauses / resumes, a
+        // long press (held ~0.7s) opens the rate settings. The decision is
+        // made on release (or while held, once the threshold is crossed),
+        // so a long press never also toggles pause.
         if (isOkKey(event.keyCode)) {
-            if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
-                forwardKey(KeyMapper.ENTER)
+            when (event.action) {
+                KeyEvent.ACTION_DOWN -> {
+                    if (okTracker.onDown(event.eventTime, event.repeatCount)
+                        == OkPressTracker.Outcome.LONG_PRESS
+                    ) {
+                        forwardKey(KeyMapper.SETTINGS)
+                    }
+                }
+                KeyEvent.ACTION_UP -> {
+                    // A cancelled key-up (FLAG_CANCELED) means the system
+                    // took the key away: forget the press, do nothing.
+                    if (event.flags and KeyEvent.FLAG_CANCELED != 0) {
+                        okTracker.onCancel()
+                    } else {
+                        when (okTracker.onUp(event.eventTime)) {
+                            OkPressTracker.Outcome.SHORT_PRESS -> forwardKey(KeyMapper.ENTER)
+                            OkPressTracker.Outcome.LONG_PRESS -> forwardKey(KeyMapper.SETTINGS)
+                            else -> { /* already fired while held, or stray up */ }
+                        }
+                    }
+                }
             }
             return true
         }

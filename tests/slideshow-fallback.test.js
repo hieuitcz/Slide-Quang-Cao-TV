@@ -193,10 +193,14 @@ function buildSandbox(fetchMode) {
   assert.strictEqual(t.byId['prompt'].textContent, 'Đang tải ảnh quảng cáo…', 'loading message shown');
   assert.ok(!t.byId['prompt'].classList.contains('hidden'), 'loading message is actually visible (regression: show(node) was shadowed by show() in v1.0.0, so prompts never unhid)');
   // …and it keeps advancing through the fallback photos on its own.
+  // The rate board is the last slide of each cycle, after the last photo.
   await runTimers(10000);
   assert.strictEqual(t.visibleImg().src, 'img/fallback-2.jpg', 'second fallback photo after 10 seconds');
   await runTimers(10000);
-  assert.strictEqual(t.visibleImg().src, 'img/fallback-1.jpg', 'fallback photos wrap around');
+  assert.strictEqual(t.state().showingRateBoard, true, 'rate board shows after the last fallback photo');
+  assert.strictEqual(t.visibleImg(), null, 'no photo visible while the board shows');
+  await runTimers(10000);
+  assert.strictEqual(t.visibleImg().src, 'img/fallback-1.jpg', 'fallback photos wrap around after the board');
   console.log('ok - fallback slideshow starts immediately, before any fetch');
 
   // 2. The list fetch fails: the fallback photos keep playing AND a big

@@ -28,6 +28,7 @@ class KeyMapperTest {
         assertEquals(40, down(KeyEvent.KEYCODE_DPAD_DOWN, repeatCount = 1))
         assertNull(down(KeyEvent.KEYCODE_BACK, repeatCount = 1))
         assertNull(down(KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, repeatCount = 1))
+        assertNull(down(KeyEvent.KEYCODE_PROG_BLUE, repeatCount = 1))
     }
 
     @Test
@@ -52,11 +53,13 @@ class KeyMapperTest {
     }
 
     @Test
-    fun colourKeysAreNotMapped() {
-        // The slideshow has no colour-button functions; they are left alone.
+    fun blueOpensSettingsButOtherColourKeysAreNotMapped() {
+        // BLUE (403) opens the rate settings — for remotes that have colour
+        // buttons; the Xiaomi remote does not, so a long OK press is the
+        // other way in (see OkPressTracker). The rest are left alone.
+        assertEquals(403, down(KeyEvent.KEYCODE_PROG_BLUE))
         assertNull(down(KeyEvent.KEYCODE_PROG_RED))
         assertNull(down(KeyEvent.KEYCODE_PROG_YELLOW))
-        assertNull(down(KeyEvent.KEYCODE_PROG_BLUE))
         assertNull(down(KeyEvent.KEYCODE_MENU))
     }
 

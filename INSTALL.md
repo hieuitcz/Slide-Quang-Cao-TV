@@ -43,9 +43,26 @@ Không cần tài khoản Google, không cần Play Store, không cần root TV.
 
 ## Điều khiển
 
-- `←` / `→`: ảnh trước / ảnh sau
+- `←` / `→`: ảnh trước / ảnh sau (bảng tỉ giá là slide cuối mỗi vòng)
 - `OK`: tạm dừng / chạy tiếp
+- **Giữ `OK` khoảng 0,7 giây** (hoặc bấm `BLUE` nếu remote có nút màu):
+  mở Cài đặt tỉ giá
 - `BACK` 2 lần: thoát app (bấm 1 lần chỉ hiện câu hỏi)
+
+## Cài đặt tỉ giá (mỗi cửa hàng đặt một lần)
+
+Tỉ giá nằm trong app trên từng tivi (không sửa file trên mạng), mỗi
+tivi giữ giá riêng của cửa hàng đó.
+
+1. **Giữ `OK` khoảng 0,7 giây** — màn hình Cài đặt tỉ giá hiện lên,
+   slide tạm dừng phía sau.
+2. `↑` / `↓`: chọn dòng (Tên cửa hàng, rồi EUR/USD/GBP mua/bán).
+3. `←` / `→`: đổi giá 0.1 mỗi lần bấm (giữ để chạy nhanh), hoặc đổi tên
+   cửa hàng ở dòng đầu tiên. Giá lưu ngay mỗi lần đổi.
+4. `OK` hoặc `BACK`: lưu và quay lại slide. Giá mặc định ban đầu:
+   EUR mua 22 / bán 27, USD mua 19 / bán 25, GBP mua 24 / bán 29.
+5. Bảng tỉ giá hiện một lần mỗi vòng slide (sau ảnh quảng cáo cuối),
+   giá mới đổi sẽ hiện ở vòng sau — không cần cài lại app.
 
 ## Đổi ảnh quảng cáo
 

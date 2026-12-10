@@ -196,16 +196,24 @@ function state() { return global.__slideState(); }
   assert.strictEqual(visibleImg().src, 'https://example.com/b.jpg', 'second image showing');
   console.log('ok - auto-advance after 10 seconds');
 
-  // RIGHT / LEFT step through photos, wrapping at the ends.
+  // RIGHT / LEFT step through photos, wrapping at the ends. The rate
+  // board is the last slide of each cycle (index 3 with 3 photos).
   global.__slideKey(39); // RIGHT
   assert.strictEqual(state().index, 2, 'RIGHT goes to the next photo');
-  global.__slideKey(39); // RIGHT wraps
-  assert.strictEqual(state().index, 0, 'RIGHT wraps from last to first');
-  global.__slideKey(37); // LEFT wraps
-  assert.strictEqual(state().index, 2, 'LEFT wraps from first to last');
+  global.__slideKey(39); // RIGHT -> rate board
+  assert.strictEqual(state().index, 3, 'RIGHT from the last photo shows the rate board');
+  assert.strictEqual(state().showingRateBoard, true, 'rate board showing');
+  assert.strictEqual(visibleImg(), null, 'no photo visible while the board shows');
+  global.__slideKey(39); // RIGHT wraps to the first photo
+  assert.strictEqual(state().index, 0, 'RIGHT wraps from the board to the first photo');
+  assert.strictEqual(state().showingRateBoard, false, 'board hidden again');
+  global.__slideKey(37); // LEFT wraps to the board
+  assert.strictEqual(state().index, 3, 'LEFT wraps from the first photo to the rate board');
+  global.__slideKey(37); // LEFT
+  assert.strictEqual(state().index, 2, 'LEFT goes to the previous photo');
   global.__slideKey(37); // LEFT
   assert.strictEqual(state().index, 1, 'LEFT goes to the previous photo');
-  console.log('ok - LEFT / RIGHT step through photos with wrap-around');
+  console.log('ok - LEFT / RIGHT step through photos and the rate board with wrap-around');
 
   // OK pauses: the timer stops, the prompt says so; OK again resumes.
   global.__slideKey(13); // ENTER
