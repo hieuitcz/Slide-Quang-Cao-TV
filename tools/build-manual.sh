@@ -75,8 +75,8 @@ object BuildConfig {
     const val DEBUG: Boolean = true
     const val APPLICATION_ID: String = "com.hieule.slidequangcaotv"
     const val BUILD_TYPE: String = "debug"
-    const val VERSION_CODE: Int = 3
-    const val VERSION_NAME: String = "1.0.2"
+    const val VERSION_CODE: Int = 4
+    const val VERSION_NAME: String = "1.0.3"
 }
 EOF
 
@@ -95,13 +95,19 @@ echo "kotlinc ..."
 # the namespace instead), so link against a copy with the package added;
 # the committed manifest stays AGP-style. The version is injected here too
 # (AGP normally takes it from app/build.gradle.kts).
+# --min-sdk-version/--target-sdk-version MUST match app/build.gradle.kts:
+# without them the APK has no uses-sdk, target defaults to a very old API,
+# and Google TV (Android 14+) refuses to install it with "This app isn't
+# compatible with your TV" (seen on the Xiaomi TV A Pro, v1.0.2).
 echo "aapt2 compile/link ..."
 "$AAPT2" compile --dir "$ROOT/app/src/main/res" -o "$WORK/compiled-res.zip"
-sed 's|<manifest xmlns:android="http://schemas.android.com/apk/res/android">|<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.hieule.slidequangcaotv" android:versionCode="3" android:versionName="1.0.2">|' \
+sed 's|<manifest xmlns:android="http://schemas.android.com/apk/res/android">|<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.hieule.slidequangcaotv" android:versionCode="4" android:versionName="1.0.3">|' \
   "$ROOT/app/src/main/AndroidManifest.xml" > "$WORK/AndroidManifest.xml"
 "$AAPT2" link -o "$WORK/app-unsigned.apk" \
   -I "$ANDROID_JAR" \
   --manifest "$WORK/AndroidManifest.xml" \
+  --min-sdk-version 28 \
+  --target-sdk-version 34 \
   --auto-add-overlay \
   -A "$ROOT/app/src/main/assets" \
   "$WORK/compiled-res.zip"
